@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Project extends Model
+{
+    protected $fillable = ['name', 'description', 'user_id', 'deadline', 'status'];
+
+    // Relasi dengan User (owner)
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    // Relasi dengan Column
+    public function columns(): HasMany
+    {
+        return $this->hasMany(Column::class)->orderBy('position', 'asc');
+    }
+
+
+}
