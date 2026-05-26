@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\InvitationMemberController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -28,6 +29,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Endpoint
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
+
+    // Route untuk Invite member ke proyek
+    Route::post('/projects/{project}/members', [InvitationMemberController::class, 'storeMember'])->name('members.store');
+
+    // Route untuk menambahkan kolom
+    Route::post('/projects/{project}/columns', [ProjectController::class, 'storeColumn'])->name('columns.store');
 
     // Route untuk menampilkan detail proyek
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');

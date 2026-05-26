@@ -42,8 +42,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Merancang ERD dan tabel migration untuk produk.',
             'position' => 0,
             'priority' => 'Low',
-            'status' => 'Not Started',
-            'created_at' => now()->subDays(3),
+            'label' => 'Not Started',
         ]);
 
         $inprogress->tasks()->create([
@@ -51,8 +50,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Inisialisasi project dan setup autentikasi frontend.',
             'position' => 0,
             'priority' => 'Medium',
-            'status' => 'On Track',
-            'created_at' => now()->subDays(1),
+            'label' => 'On Track',
         ]);
 
         $done->tasks()->create([
@@ -60,8 +58,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Membuat halaman depan menggunakan Tailwind CSS.',
             'position' => 0,
             'priority' => 'High',
-            'status' => 'In Research',
-            'created_at' => now()->subDays(1),
+            'label' => 'In Research',
         ]);
     }
 }

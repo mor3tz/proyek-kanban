@@ -18,7 +18,7 @@ class ProjectController extends Controller
     public function show(Project $project): Response
     {
         //Eager load columns, tasks, and assigned users to minimize queries
-        $project->load(['columns.tasks.assignees']);
+        $project->load(['owner', 'members', 'columns.tasks.assignees']);
         $users = User::select('id', 'name', 'email')->get();
         return Inertia::render('Projects/Show', [
             'project' => $project,
@@ -38,10 +38,22 @@ class ProjectController extends Controller
             foreach ($request->columns as $column) {
                 // Looping melalui setiap kolom
                 foreach ($column['tasks'] as $index => $taskData) {
-                    Task::where('id', $taskData['id'])->update(['column_id' => $column['id'], 'position' => $index]);
+                    Task::whereKey($taskData['id'])->update(['position' => $index]);
                 }
             }
         });
+        return back();
+    }
+
+    public function storeColumn(Request $request, Project $project)
+    {
+        $validate = $request->validate([
+            'title' => 'required|string|max:255',
+        ]);
+
+        $validate['position'] = $project->columns()->count();
+
+        $project->columns()->create($validate);
         return back();
     }
 
@@ -66,8 +78,13 @@ class ProjectController extends Controller
         $validate['position'] = $column->tasks()->count();
 
         // Simpan data task baru ke db
-        $column->tasks()->create($validate);
+        $taskData = collect($validate)->except('user_id')->toArray();
+        $task = $column->tasks()->create($taskData);
 
+        if ($request->filled('user_id')) {
+
+            $task->assignees()->attach([$request->user_id]);
+        }
         return back();
     }
 
@@ -81,7 +98,7 @@ class ProjectController extends Controller
     // Memperbarui task
     public function updateTask(Request $request, Task $task)
     {
-        $validate = $request->validate([
+        $validated = $request->validated([
             'title' => 'required|string|max:255',
             'user_id' => 'nullable|exists:users,id',
             'description' => 'nullable|string',
@@ -91,14 +108,26 @@ class ProjectController extends Controller
             'status' => 'nullable|string|max:100',
         ]);
 
-        $task->update($validate);
+        $taskData = collect($validated)->except('user_id')->toArray();
+        $task->update($taskData);
+
+        if ($request->filled('user_id')) {
+
+            $task->assignees()->sync([$request->user_id]);
+        } else {
+            $task->assignees()->detach();
+        }
+
         return back();
     }
 
     //  Menampilkan daftar proyek
     public function index(): Response
     {
-        $projects = Project::where('user_id', Auth::id())->latest()->get();
+        $projects = Project::with('members')->where('user_id', Auth::id())->orWhereHas('members', function ($query) {
+            $query->where('user_id', Auth::id());
+        })->latest()->get();
+
         return Inertia::render('Projects/index', [
             'projects' => $projects,
             'dateFormat' => config('app.date_format'),
@@ -122,9 +151,18 @@ class ProjectController extends Controller
             'status' => 'nullable|string',
         ]);
 
-        $data['user_id'] = Auth::id();
+        // otomatis tambahkan creator sebagai member
+        $project =  Project::create([
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'deadline' => $data['deadline'],
+            'status' => $data['status'],
+            'user_id' => Auth::id(),
+        ]);
 
-        Project::create($data);
+        // $project = Project::where('name', $data['name'])->first();
+        $project->members()->attach(Auth::id());
+
         return redirect()->route('projects.index');
     }
 }

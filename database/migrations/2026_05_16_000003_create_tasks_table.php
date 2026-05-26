@@ -17,12 +17,12 @@ return new class extends Migration
             $table->string('title');
             $table->text('description')->nullable();
             $table->integer('position')->default(0);
-            $table->date('due_date')->nullable();
-            $table->enum('status', ['Not Started', 'On Track', 'In Research', 'Completed'])->nullable();
+            // $table->date('due_date')->nullable();
+            // $table->enum('status', ['Not Started', 'On Track', 'In Research', 'Completed'])->nullable();
             $table->enum('priority', ['low', 'medium', 'high'])->nullable();
             // $table->string('label')->nullable();
             // $table->string('label_color')->nullable();
-            $table->integer('task_count')->default(0);
+            // $table->integer('task_count')->default(0);
             $table->timestamps();
         });
     }

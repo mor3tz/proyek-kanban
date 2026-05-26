@@ -18,7 +18,7 @@ class Task extends Model
         'label_color',
         'status',
         'priority',
-        'task_count'
+        // 'task_count'
     ];
 
 

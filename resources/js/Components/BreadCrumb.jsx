@@ -10,7 +10,7 @@ export default function BreadCrumb({ items = [] }) {
                         {/* Separator */}
                         {index > 0 && (
                             <span className="mx-2">
-                                <i class="ri-arrow-right-s-line"></i>
+                                <i className="ri-arrow-right-s-line"></i>
                             </span>
                         )}
                         {/* Link */}
