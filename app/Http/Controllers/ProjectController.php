@@ -26,7 +26,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    // Update the order of tasks in a column
+    // Update untuk memperbarui proyek
     public function reorder(Request $request)
     {
         $request->validate([
@@ -43,6 +43,32 @@ class ProjectController extends Controller
             }
         });
         return back();
+    }
+
+    // Store untuk menambahkan proyek
+    public function store(Request $request)
+    {
+
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'deadline' => 'nullable|date',
+            'status' => 'nullable|string',
+        ]);
+
+        // otomatis tambahkan creator sebagai member
+        $project =  Project::create([
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'deadline' => $data['deadline'],
+            'status' => $data['status'],
+            'user_id' => Auth::id(),
+        ]);
+
+        // $project = Project::where('name', $data['name'])->first();
+        $project->members()->attach(Auth::id());
+
+        return redirect()->route('projects.index');
     }
 
     public function storeColumn(Request $request, Project $project)
@@ -141,28 +167,5 @@ class ProjectController extends Controller
     }
 
     // Simpan proyek
-    public function store(Request $request)
-    {
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'deadline' => 'nullable|date',
-            'status' => 'nullable|string',
-        ]);
-
-        // otomatis tambahkan creator sebagai member
-        $project =  Project::create([
-            'name' => $data['name'],
-            'description' => $data['description'],
-            'deadline' => $data['deadline'],
-            'status' => $data['status'],
-            'user_id' => Auth::id(),
-        ]);
-
-        // $project = Project::where('name', $data['name'])->first();
-        $project->members()->attach(Auth::id());
-
-        return redirect()->route('projects.index');
-    }
 }

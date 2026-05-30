@@ -794,18 +794,18 @@ export default function Show({ project, users = [] }) {
                                     </div>
                                 ))}
                                 {/* --- FORM TAMBAH KOLOM BARU DI UJUNG KANAN --- */}
-                                <div className="w-80 border-l border-gray-200">
+                                <div className="w-80">
                                     {isCreatingColumn ? (
                                         <form
                                             onSubmit={handleCreateColumn}
-                                            className="rounded-lg bg-gray-100 p-4 dark:bg-gray-800 border border-indigo-500 shadow-sm space-y-3"
+                                            className="rounded-lg bg-gray-100 p-4 border border-gray-200 shadow-sm space-y-3"
                                         >
                                             <input
                                                 type="text"
-                                                placeholder="Nama Kolom Baru..."
+                                                placeholder="Name Column..."
                                                 required
                                                 autoFocus
-                                                className="w-full text-sm rounded border-gray-300 dark:bg-gray-700 dark:text-white focus:ring-indigo-500"
+                                                className="w-full text-sm rounded border-gray-300 focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
                                                 value={columnForm.data.title}
                                                 onChange={(e) =>
                                                     columnForm.setData(
@@ -825,7 +825,7 @@ export default function Show({ project, users = [] }) {
                                                         columnForm.reset();
                                                     }}
                                                 >
-                                                    Batal
+                                                    Cancel
                                                 </button>
                                                 <button
                                                     type="submit"
@@ -834,7 +834,7 @@ export default function Show({ project, users = [] }) {
                                                     }
                                                     className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded font-medium disabled:opacity-50"
                                                 >
-                                                    Simpan Kolom
+                                                    Add
                                                 </button>
                                             </div>
                                         </form>
