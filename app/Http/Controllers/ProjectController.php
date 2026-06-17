@@ -15,35 +15,56 @@ use Inertia\Response;
 class ProjectController extends Controller
 {
     // Menampilkan detail proyek
-    public function show(Project $project): Response
+    public function show(Project $project)
     {
-        //Eager load columns, tasks, and assigned users to minimize queries
-        $project->load(['owner', 'members', 'columns.tasks.assignees']);
-        $users = User::select('id', 'name', 'email')->get();
+        $userId = Auth::id();
+
+        $existingMemberIds = $project->members()->pluck('users.id')->toArray();
+
+        $friendsNotInProject = User::where('id', '!=', $userId)->whereIn('id', function($query) use ($userId) {
+            $query->select('friend_id')->from('friendships')->where('user_id', $userId)->where('status', 'accepted')->union(DB::table('friendships')->select('user_id')->where('friend_id', $userId)->where('status', 'accepted'));
+        })
+        ->whereNotIn('id', $existingMemberIds)->get();
+        $users = User::select('id', 'name', 'email')
+        ->get();
+
+        $project->load(['columns.tasks.assignees', 'members']);
+
         return Inertia::render('Projects/Show', [
             'project' => $project,
-            'users' => $users
+            'users' => $friendsNotInProject,
         ]);
+        
+
     }
 
     // Update untuk memperbarui proyek
-    public function reorder(Request $request)
-    {
+   public function reorder(Request $request)
+   
+   {
         $request->validate([
             'columns' => 'required|array',
+            'columns.*.id' => 'required|exists:columns,id',
+            'columns.*.tasks' => 'present|array',
+            'columns.*.tasks.*.id' => 'required|exists:tasks,id',
+            'columns.*.tasks.*.position' => 'required|integer',
         ]);
 
-        // Menggunakan transaction agar data aman dan konsisten
+
         DB::transaction(function () use ($request) {
-            foreach ($request->columns as $column) {
-                // Looping melalui setiap kolom
-                foreach ($column['tasks'] as $index => $taskData) {
-                    Task::whereKey($taskData['id'])->update(['position' => $index]);
+            foreach ($request->columns as $columnData) {
+                foreach ($columnData['tasks'] as $taskData) {
+                    Task::where('id', $taskData['id'])->update([
+                        'position' => $taskData['position'],
+                        'column_id' => $columnData['id'],
+                    ]);
                 }
             }
         });
+
         return back();
-    }
+   }
+
 
     // Store untuk menambahkan proyek
     public function store(Request $request)
@@ -65,12 +86,27 @@ class ProjectController extends Controller
             'user_id' => Auth::id(),
         ]);
 
-        // $project = Project::where('name', $data['name'])->first();
-        $project->members()->attach(Auth::id());
+        // Pastikan pembuat proyek langsung dianggap member yang sudah accepted
+        $project->members()->syncWithoutDetaching([
+            Auth::id() => ['status' => 'accepted'],
+        ]);
 
         return redirect()->route('projects.index');
     }
 
+    // Menghapus proyek
+    public function destroy(Project $project)
+    {
+        // Pastikan hanya owner yang bisa menghapus proyek
+        if ($project->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized');
+        }
+
+        $project->delete();
+        return redirect()->route('projects.index');
+    }
+
+    // Menambahkan kolom
     public function storeColumn(Request $request, Project $project)
     {
         $validate = $request->validate([
@@ -124,7 +160,7 @@ class ProjectController extends Controller
     // Memperbarui task
     public function updateTask(Request $request, Task $task)
     {
-        $validated = $request->validated([
+        $validated = $request->validate([
             'title' => 'required|string|max:255',
             'user_id' => 'nullable|exists:users,id',
             'description' => 'nullable|string',
@@ -150,14 +186,30 @@ class ProjectController extends Controller
     //  Menampilkan daftar proyek
     public function index(): Response
     {
-        $projects = Project::with('members')->where('user_id', Auth::id())->orWhereHas('members', function ($query) {
-            $query->where('user_id', Auth::id());
-        })->latest()->get();
+        $userId = Auth::id();
 
-        return Inertia::render('Projects/index', [
-            'projects' => $projects,
-            'dateFormat' => config('app.date_format'),
-        ]);
+    // 1. Ambil proyek milik sendiri ATAU proyek orang lain yang sudah di ACCEPT
+    $projects = Project::with('members')
+        ->where('user_id', $userId)
+        ->orWhereHas('members', function ($query) use ($userId) {
+            $query->where('user_id', $userId)->where('project_user.status', 'accepted');
+        })
+        ->latest()
+        ->get();
+
+    // 2. Ambil khusus proyek yang mengundang tetapi statusnya masih PENDING
+    $invitations = Project::with('owner')
+        ->whereHas('members', function ($query) use ($userId) {
+            $query->where('user_id', $userId)->where('project_user.status', 'pending');
+        })
+        ->latest()
+        ->get();
+
+    return Inertia::render('Projects/index', [
+        'projects' => $projects,
+        'invitations' => $invitations, // Kirimkan data undangan ke frontend index
+        'dateFormat' => config('app.date_format'),
+    ]);
     }
 
     // Menambahkan proyek
@@ -166,6 +218,28 @@ class ProjectController extends Controller
         return Inertia::render('Projects/Create');
     }
 
-    // Simpan proyek
+    // Edit proyek
+    public function update(Request $request, Project $project)
+    {
+        // Pastikan hanya owner proyek yang dapat merubah data proyek ini
+        if ($project->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized');
+        }
 
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'deadline' => 'nullable|date',
+            'status' => 'required|string|in:ongoing,pending', 
+        ]);
+
+        $project->update([
+            'name' => $validated['name'],
+            'description' => $validated['description'],
+            'deadline' => $validated['deadline'] ?? $project->deadline,
+            'status' => $validated['status'],
+        ]);
+
+        return back()->with('success', 'Proyek berhasil diperbarui!');
+    }
 }

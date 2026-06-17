@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 
+
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -46,5 +47,22 @@ class User extends Authenticatable
             'user_id',
             'project_id'
         );
+    }
+
+    public function friendsOfMine()
+    {
+        return $this->belongsToMany(User::class, 'friendships', 'user_id','friend_id')
+        ->wherePivot('status', 'accepted');
+    }
+
+    public function friendsOfThem()
+    {
+        return $this->belongsToMany(User::class, 'friendships','friend_id','user_id')
+        ->wherePivot('status', 'accepted');
+    }
+
+    public function getFriendsAttribute()
+    {
+        return $this->friendsOfMine->merge($this->friendsOfThem);
     }
 }

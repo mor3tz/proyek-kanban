@@ -20,6 +20,7 @@ class Column extends Model
     // Relasi dengan Task
     public function tasks(): HasMany
     {
-        return $this->hasMany(Task::class);
+        return $this->hasMany(Task::class)
+        ->orderBy('position'); // Urutkan berdasarkan posisi
     }
 }

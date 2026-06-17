@@ -10,6 +10,12 @@
     --primary: #1772a7;
 }
 
+* {
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+}
+
 main {
     min-height: 100vh;
     background-image:
@@ -170,5 +176,31 @@ main {
         -webkit-transform-origin: top;
         transform-origin: top;
         opacity: 1;
+    }
+}
+
+
+.projects {
+    display: grid;
+    gap: 24px;
+    grid-template-columns: repeat(1, 1fr);
+    padding: 1.5rem 0;
+}
+
+@media (min-width: 768px) {
+    .projects {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1200px) {
+    .projects {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (min-width: 1800px) {
+    .projects {
+        grid-template-columns: repeat(4, 1fr);
     }
 }

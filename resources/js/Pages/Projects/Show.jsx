@@ -4,6 +4,7 @@ import { Head, router, useForm } from "@inertiajs/react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import BreadCrumb from "../../Components/BreadCrumb";
 import DropdownRadix from "../../Components/DropdownRadix";
+import ButtonBackShow from "../../Components/ButtonBackShow";
 import dayjs from "dayjs";
 export default function Show({ project, users = [] }) {
     // State untuk kontrol apakah form tambah kolom sedang terbuka
@@ -33,6 +34,23 @@ export default function Show({ project, users = [] }) {
 
     // State lokal untuk melacak tugas yang sedang diedit
     const [editingTask, setEditingTask] = useState(null);
+
+    const [isInvitingMember, setIsInvitingMember] = useState(false);
+
+    const inviteForm = useForm({
+        user_id: "",
+    });
+
+    const handleInviteMember = (e) => {
+        e.preventDefault();
+        inviteForm.post(route("members.store", project.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                inviteForm.reset();
+                setIsInvitingMember(false);
+            },
+        });
+    };
 
     useEffect(() => {
         if (project?.columns) {
@@ -129,14 +147,14 @@ export default function Show({ project, users = [] }) {
         const sourceColumn = columns.find(
             (col) => col.id.toString() === source.droppableId,
         );
-        const destColumn = columns.find(
+        const textColumn = columns.find(
             (col) => col.id.toString() === destination.droppableId,
         );
 
         let updateColumns = [...columns];
 
         // if card moved to the same column
-        if (sourceColumn === destColumn) {
+        if (sourceColumn === textColumn) {
             const newTasks = Array.from(sourceColumn.tasks);
             const [reorderedTask] = newTasks.splice(source.index, 1);
             newTasks.splice(destination.index, 0, reorderedTask);
@@ -159,25 +177,31 @@ export default function Show({ project, users = [] }) {
             setColumns(updateColumns);
 
             // Persist posisi tugas di backend
-            router.patch(
-                route("tasks.reorder"),
-                {
-                    columns: updateColumns,
-                },
-                {
-                    preserveScroll: true,
-                },
-            );
+            const payload = {
+                columns: updateColumns.map((column) => ({
+                    id: column.id,
+                    tasks: (column.tasks || []).map((task, idx) => ({
+                        id: task.id,
+                        position: idx,
+                    })),
+                })),
+            };
+            router.patch(route("tasks.reorder"), payload, {
+                preserveScroll: true,
+                onSuccess: () => console.log("Tasks reordered successfully"),
+                onError: () => console.error("Failed to reorder tasks"),
+            });
         } else {
             const sourceTasks = Array.from(sourceColumn.tasks);
+
             const [movedTask] = sourceTasks.splice(source.index, 1);
 
             const updateMovedTask = {
                 ...movedTask,
-                column_id: destColumn.id,
+                column_id: textColumn.id,
             };
 
-            const destTasks = Array.from(destColumn.tasks);
+            const destTasks = Array.from(textColumn.tasks);
             destTasks.splice(destination.index, 0, updateMovedTask);
 
             const updateSourceTasks = sourceTasks.map((task, index) => ({
@@ -196,7 +220,7 @@ export default function Show({ project, users = [] }) {
             };
 
             const updateDestColumn = {
-                ...destColumn,
+                ...textColumn,
                 tasks: updateDestTasks,
             };
 
@@ -209,15 +233,22 @@ export default function Show({ project, users = [] }) {
             setColumns(updateColumns);
 
             // Memperbarui urutan tugas
-            router.patch(
-                route("tasks.reorder"),
-                {
-                    columns: updateColumns,
-                },
-                {
-                    preserveScroll: true,
-                },
-            );
+
+            const payload = {
+                columns: updateColumns.map((column) => ({
+                    id: column.id,
+                    tasks: (column.tasks || []).map((task, idx) => ({
+                        id: task.id,
+                        position: idx,
+                    })),
+                })),
+            };
+
+            router.patch(route("tasks.reorder"), payload, {
+                preserveScroll: true,
+                onSuccess: () => console.log("Tasks reordered successfully"),
+                onError: () => console.error("Failed to reorder tasks"),
+            });
         }
     };
 
@@ -309,7 +340,10 @@ export default function Show({ project, users = [] }) {
             </div>
 
             <div className="py-12">
-                <div className=" max-w-7xl space-y-6 sm:px-6 lg:px-8">
+                <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 ">
+                    <div className="mb-6 flex items-center gap-4 md:justify-between md:gap-0">
+                        <ButtonBackShow />
+                    </div>
                     <section className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
                         {/* Left Content */}
                         <div>
@@ -326,37 +360,46 @@ export default function Show({ project, users = [] }) {
                         <div className="flex items-center gap-4">
                             {/* Member Avatars */}
                             <div className="flex items-center -space-x-3">
-                                {project.members?.slice(0, 3).map((member) =>
-                                    member.avatar ? (
-                                        <img
-                                            key={member.id}
-                                            src={member.avatar}
-                                            alt={member.name}
-                                            title={member.name}
-                                            className="h-10 w-10 rounded-full border-2 border-white object-cover shadow-sm"
-                                        />
-                                    ) : (
-                                        <div
-                                            key={member.id}
-                                            title={member.name}
-                                            className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-indigo-500 text-sm font-semibold text-white shadow-sm"
-                                        >
-                                            {getInitials(member.name)}
-                                        </div>
-                                    ),
-                                )}
+                                {project.members
+                                    ?.filter(
+                                        (member) =>
+                                            member.pivot?.status === "accepted",
+                                    )
+                                    .slice(0, 3)
+                                    .map((member) =>
+                                        member.avatar ? (
+                                            <img
+                                                key={member.id}
+                                                src={member.avatar}
+                                                alt={member.name}
+                                                title={member.name}
+                                                className="h-10 w-10 rounded-full border-2 border-white object-cover shadow-sm"
+                                            />
+                                        ) : (
+                                            <div
+                                                key={member.id}
+                                                title={member.name}
+                                                className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-indigo-500 text-sm font-semibold text-white shadow-sm"
+                                            >
+                                                {getInitials(member.name)}
+                                            </div>
+                                        ),
+                                    )}
 
                                 {/* Extra Members Count */}
-                                {project.members?.length > 5 && (
+                                {project.members?.length > 3 && (
                                     <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-gray-200 text-xs font-semibold text-gray-700 shadow-sm">
-                                        +{project.members.length - 5}
+                                        +{project.members.length - 3}
                                     </div>
                                 )}
                             </div>
 
                             {/* Actions */}
                             <div className="flex items-center gap-2">
-                                <button className="flex items-center gap-2 rounded-lg bg-[#1772A7] px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#125d89]">
+                                <button
+                                    onClick={() => setIsInvitingMember(true)}
+                                    className="flex items-center gap-2 rounded-lg bg-[#1772A7] px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#125d89]"
+                                >
                                     <i className="ri-user-add-line"></i>
                                     Invite Member
                                 </button>
@@ -719,6 +762,9 @@ export default function Show({ project, users = [] }) {
 
                                                                 {/* Priority */}
                                                                 <div>
+                                                                    <label className="block text-sm font-medium text-gray-900 mb-1">
+                                                                        Priority
+                                                                    </label>
                                                                     <select
                                                                         name="priority"
                                                                         id="priority"
@@ -736,6 +782,13 @@ export default function Show({ project, users = [] }) {
                                                                             )
                                                                         }
                                                                     >
+                                                                        <option
+                                                                            value=""
+                                                                            disabled
+                                                                        >
+                                                                            Pilih
+                                                                            Priority
+                                                                        </option>
                                                                         <option value="low">
                                                                             Low
                                                                         </option>
@@ -930,7 +983,7 @@ export default function Show({ project, users = [] }) {
                                         <option value="">
                                             Belum Ditugaskan
                                         </option>
-                                        {project.member?.map((user) => (
+                                        {project.members?.map((user) => (
                                             <option
                                                 key={user.id}
                                                 value={user.id}
@@ -1037,6 +1090,87 @@ export default function Show({ project, users = [] }) {
                                     className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded font-medium disabled:opacity-50"
                                 >
                                     Simpan
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {isInvitingMember && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4"
+                    onClick={() => setIsInvitingMember(false)}
+                >
+                    <div
+                        className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3 className="mb-2 text-lg font-bold text-gray-900">
+                            Undang Anggota Tim
+                        </h3>
+                        <p className="text-xs text-gray-500 mb-4">
+                            Pilih salah satu dari daftar teman Anda untuk
+                            dikirimkan undangan bergabung ke dalam proyek "
+                            {project.name}".
+                        </p>
+
+                        <form
+                            onSubmit={handleInviteMember}
+                            className="space-y-4"
+                        >
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Pilih Teman
+                                </label>
+                                <select
+                                    required
+                                    className="w-full rounded border-gray-300 text-gray-900 focus:ring-indigo-500 text-sm"
+                                    value={inviteForm.data.user_id}
+                                    onChange={(e) =>
+                                        inviteForm.setData(
+                                            "user_id",
+                                            e.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">
+                                        -- Pilih Teman Anda --
+                                    </option>
+                                    {users.map((user) => (
+                                        <option key={user.id} value={user.id}>
+                                            {user.name} ({user.email})
+                                        </option>
+                                    ))}
+                                </select>
+                                {users.length === 0 && (
+                                    <p className="text-[11px] text-amber-600 mt-1">
+                                        * Semua teman Anda sudah diundang atau
+                                        telah bergabung ke dalam proyek ini.
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    className="text-xs text-gray-500 hover:text-gray-700 px-3 py-2"
+                                    onClick={() => {
+                                        setIsInvitingMember(false);
+                                        inviteForm.reset();
+                                    }}
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={
+                                        inviteForm.processing ||
+                                        !inviteForm.data.user_id
+                                    }
+                                    className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded font-medium disabled:opacity-50"
+                                >
+                                    Kirim Undangan
                                 </button>
                             </div>
                         </form>
