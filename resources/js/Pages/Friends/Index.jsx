@@ -1,6 +1,7 @@
 import React from "react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head } from "@inertiajs/react";
+import ButtonBackShow from "@/Components/ButtonBackShow";
 
 // Fungsi helper inisial nama
 const getInitials = (name) => {
@@ -22,6 +23,9 @@ export default function Index({ auth, allFriends }) {
 
             <div className="py-12">
                 <div className="max-w-6xl mx-auto sm:px-6 lg:px-8">
+                    <div className="mb-6">
+                        <ButtonBackShow />
+                    </div>
                     <div className="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
                         <h2 className="text-xl font-bold text-gray-800 mb-6">
                             Daftar Semua Teman ({allFriends.length})

@@ -218,7 +218,6 @@ class ProjectController extends Controller
         return Inertia::render('Projects/Create');
     }
 
-    // Edit proyek
     public function update(Request $request, Project $project)
     {
         // Pastikan hanya owner proyek yang dapat merubah data proyek ini
